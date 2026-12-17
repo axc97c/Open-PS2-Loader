@@ -53,6 +53,9 @@ static u32 oldpaddata;
 
 // RetroAutomation: buttons pressed on controller port 2 this frame (see padGetPort2Presses)
 static u32 port2Presses;
+// RetroAutomation debug: port 2's pad state and buttons, shown on screen while testing on the real console
+static int port2State = -1;
+static u32 port2Data;
 
 static int delaycnt[16];
 static int paddelay[16];
@@ -252,6 +255,8 @@ static int readPad(struct pad_data_t *pad)
     padsRead = 0;
     oldState = pad->state;
     newState = padGetState(pad->port, pad->slot);
+    if (pad->port == 1)
+        port2State = newState;
     updatePadState(pad, newState);
     if ((oldState == PAD_STATE_DISCONN) && ((pad->state == PAD_STATE_STABLE) || (pad->state == PAD_STATE_FINDCTP1))) {
         // Pad just connected.
@@ -304,11 +309,12 @@ static int readPad(struct pad_data_t *pad)
         pad->paddata = newpdata;
 
         // merge into the global vars. RetroAutomation: not port 2, which is the launch interface, not a menu pad
-        // Only once the pad was already stable last frame: reads while a pad is being plugged in can look like
-        // buttons going down, which would launch a game.
+        // Only once the pad was already connected last frame: reads while a pad is being plugged in can look like
+        // buttons going down, which would launch a game. Some pads stay in FINDCTP1, which OPL counts as connected.
         if (pad->port == 1) {
-            if (oldState == PAD_STATE_STABLE && pad->state == PAD_STATE_STABLE)
+            if (oldState != PAD_STATE_DISCONN)
                 port2Presses |= pad->paddata & ~pad->oldpaddata;
+            port2Data = pad->paddata;
         } else
             paddata |= pad->paddata;
     }
@@ -365,6 +371,13 @@ int readPads()
 u32 padGetPort2Presses(void)
 {
     return port2Presses;
+}
+
+/** RetroAutomation debug: port 2's raw libpad state (-1 if never read) and its current buttons. */
+void padGetPort2Status(int *state, u32 *buttons)
+{
+    *state = port2State;
+    *buttons = port2Data;
 }
 
 /** Key getter with key repeats.

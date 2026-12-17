@@ -1582,6 +1582,16 @@ void guiMainLoop(void)
         // Render overlaying gui thingies :)
         guiDrawOverlays();
 
+        // RetroAutomation debug: port 2's state and buttons, for testing the launch interface on the console
+        {
+            char p2[48];
+            int p2State;
+            u32 p2Buttons;
+            padGetPort2Status(&p2State, &p2Buttons);
+            snprintf(p2, sizeof(p2), "P2 state %d buttons %04X", p2State, (unsigned)p2Buttons);
+            fntRenderString(gTheme->fonts[0], 20, 20, ALIGN_NONE, 0, 0, p2, GS_SETREG_RGBA(0xFF, 0xFF, 0x00, 0x80));
+        }
+
         if (gEnableNotifications)
             guiShowNotifications();
 
