@@ -17,6 +17,7 @@
 #include "include/system.h"
 #include "include/ioman.h"
 #include "include/sound.h"
+#include "include/hddsupport.h"
 #include <assert.h>
 
 enum MENU_IDs {
@@ -29,6 +30,7 @@ enum MENU_IDs {
     MENU_NET_CONFIG,
     MENU_NET_UPDATE,
     MENU_START_NBD,
+    MENU_EXPORT_CATALOG,
     MENU_ABOUT,
     MENU_SAVE_CHANGES,
     MENU_EXIT,
@@ -206,6 +208,33 @@ void menuSaveConfig()
     guiHandleDeferedIO(&actionStatus, _l(_STR_SAVING_SETTINGS), IO_CUSTOM_SIMPLEACTION, &_menuSaveConfig);
 }
 
+// RetroAutomation: runs hddExportCatalog on the IO thread, then reports the result.
+static int exportResult;
+
+static void _menuExportCatalog()
+{
+    exportResult = hddExportCatalog();
+    actionStatus = 0;
+}
+
+static void menuExportCatalog(void)
+{
+    char msg[64];
+
+    actionStatus = 1;
+    guiHandleDeferedIO(&actionStatus, "Exporting game list...", IO_CUSTOM_SIMPLEACTION, &_menuExportCatalog);
+
+    if (exportResult >= 0)
+        snprintf(msg, sizeof(msg), "Exported %d games to USB", exportResult);
+    else if (exportResult == -1)
+        snprintf(msg, sizeof(msg), "No HDD games loaded");
+    else if (exportResult == -2)
+        snprintf(msg, sizeof(msg), "Couldn't write launch.idx to the HDD");
+    else
+        snprintf(msg, sizeof(msg), "Couldn't write to the USB stick");
+    guiMsgBox(msg, 0, NULL);
+}
+
 static void menuInitMainMenu(void)
 {
     if (mainMenu)
@@ -221,6 +250,7 @@ static void menuInitMainMenu(void)
     submenuAppendItem(&mainMenu, -1, NULL, MENU_NET_CONFIG, _STR_NETCONFIG);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_NET_UPDATE, _STR_NET_UPDATE);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_START_NBD, _STR_STARTNBD);
+    submenuAppendItem(&mainMenu, -1, "Export Game List to USB", MENU_EXPORT_CATALOG, -1);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_ABOUT, _STR_ABOUT);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_SAVE_CHANGES, _STR_SAVE_CHANGES);
     submenuAppendItem(&mainMenu, -1, NULL, MENU_EXIT, _STR_EXIT);
@@ -936,6 +966,8 @@ void menuHandleInputMenu()
         } else if (id == MENU_START_NBD) {
             if (menuCheckParentalLock() == 0)
                 handleLwnbdSrv();
+        } else if (id == MENU_EXPORT_CATALOG) {
+            menuExportCatalog();
         } else if (id == MENU_ABOUT) {
             guiShowAbout();
         } else if (id == MENU_SAVE_CHANGES) {

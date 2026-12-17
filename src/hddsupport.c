@@ -839,3 +839,71 @@ static item_list_t hddGameList = {
     HDD_MODE, 0, 0, MODE_FLAG_COMPAT_DMA, MENU_MIN_INACTIVE_FRAMES, HDD_MODE_UPDATE_DELAY, NULL, NULL, &hddGetTextId, &hddGetPrefix, &hddInit, &hddNeedsUpdate, &hddUpdateGameList,
     &hddGetGameCount, &hddGetGame, &hddGetGameName, &hddGetGameNameLength, &hddGetGameStartup, &hddDeleteGame, &hddRenameGame,
     &hddLaunchGame, &hddGetConfig, &hddGetImage, &hddCleanUp, &hddShutdown, &hddCheckVMC, &hddGetIconId};
+
+/* RetroAutomation: give every HDD game a launch number and write the game list to a USB stick.
+ *
+ * Numbers live in launch.idx in the OPL folder on the HDD, one "<number> <startup>" line per game, keyed
+ * by the game's startup ID (e.g. SLUS_209.01). A game keeps its number for good and numbers are never
+ * reused, so the brains can keep using a number it has already synced. New games get the next number.
+ * The catalog (mass0:retroautomation/ps2-games.tsv) lists the games on the drive now: number, startup ID,
+ * title and partition, tab-separated with a header line.
+ *
+ * Returns the number of games written, -1 if no HDD games are loaded, -2 if launch.idx can't be written
+ * and -3 if the USB stick can't be written. */
+#define RA_IDX_MAX 2048
+
+int hddExportCatalog(void)
+{
+    static char ids[RA_IDX_MAX][sizeof(((hdl_game_info_t *)0)->startup)];
+    static int nums[RA_IDX_MAX];
+    int count = 0, next = 1, changed = 0, i, j;
+    char path[64], line[128];
+    FILE *file;
+
+    if (hddGames.count == 0)
+        return -1;
+
+    snprintf(path, sizeof(path), "%slaunch.idx", gHDDPrefix);
+    if ((file = fopen(path, "r")) != NULL) {
+        while (count < RA_IDX_MAX && fgets(line, sizeof(line), file) != NULL) {
+            if (sscanf(line, "%d %12s", &nums[count], ids[count]) == 2) {
+                if (nums[count] >= next)
+                    next = nums[count] + 1;
+                count++;
+            }
+        }
+        fclose(file);
+    }
+
+    for (i = 0; i < (int)hddGames.count; i++) {
+        for (j = 0; j < count && strcmp(ids[j], hddGames.games[i].startup) != 0; j++)
+            ;
+        if (j == count && count < RA_IDX_MAX) {
+            nums[count] = next++;
+            strcpy(ids[count], hddGames.games[i].startup);
+            count++;
+            changed = 1;
+        }
+    }
+
+    if (changed) {
+        if ((file = fopen(path, "w")) == NULL)
+            return -2;
+        for (j = 0; j < count; j++)
+            fprintf(file, "%d %s\n", nums[j], ids[j]);
+        fclose(file);
+    }
+
+    mkdir("mass0:retroautomation", 0777);
+    if ((file = fopen("mass0:retroautomation/ps2-games.tsv", "w")) == NULL)
+        return -3;
+    fprintf(file, "number\tid\ttitle\tpartition\n");
+    for (i = 0; i < (int)hddGames.count; i++) {
+        for (j = 0; j < count && strcmp(ids[j], hddGames.games[i].startup) != 0; j++)
+            ;
+        fprintf(file, "%d\t%s\t%s\t%s\n", j < count ? nums[j] : 0, hddGames.games[i].startup, hddGames.games[i].name, hddGames.games[i].partition_name);
+    }
+    fclose(file);
+
+    return hddGames.count;
+}
