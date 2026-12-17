@@ -304,9 +304,12 @@ static int readPad(struct pad_data_t *pad)
         pad->paddata = newpdata;
 
         // merge into the global vars. RetroAutomation: not port 2, which is the launch interface, not a menu pad
-        if (pad->port == 1)
-            port2Presses |= pad->paddata & ~pad->oldpaddata;
-        else
+        // Only once the pad was already stable last frame: reads while a pad is being plugged in can look like
+        // buttons going down, which would launch a game.
+        if (pad->port == 1) {
+            if (oldState == PAD_STATE_STABLE && pad->state == PAD_STATE_STABLE)
+                port2Presses |= pad->paddata & ~pad->oldpaddata;
+        } else
             paddata |= pad->paddata;
     }
 
