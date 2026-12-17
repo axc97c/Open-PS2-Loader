@@ -51,6 +51,9 @@ static struct pad_data_t pad_data[MAX_PADS];
 static u32 paddata;
 static u32 oldpaddata;
 
+// RetroAutomation: buttons pressed on controller port 2 this frame (see padGetPort2Presses)
+static u32 port2Presses;
+
 static int delaycnt[16];
 static int paddelay[16];
 
@@ -300,8 +303,11 @@ static int readPad(struct pad_data_t *pad)
         pad->oldpaddata = pad->paddata;
         pad->paddata = newpdata;
 
-        // merge into the global vars
-        paddata |= pad->paddata;
+        // merge into the global vars. RetroAutomation: not port 2, which is the launch interface, not a menu pad
+        if (pad->port == 1)
+            port2Presses |= pad->paddata & ~pad->oldpaddata;
+        else
+            paddata |= pad->paddata;
     }
 
     return rcode;
@@ -329,6 +335,7 @@ int readPads()
     int i;
     oldpaddata = paddata;
     paddata = 0;
+    port2Presses = 0;
 
     // in ms.
     u32 newtime = cpu_ticks() / CLOCKS_PER_MILISEC;
@@ -349,6 +356,12 @@ int readPads()
     }
 
     return rslt;
+}
+
+/** RetroAutomation: PAD_ buttons that went down on controller port 2 in the last readPads() call. */
+u32 padGetPort2Presses(void)
+{
+    return port2Presses;
 }
 
 /** Key getter with key repeats.

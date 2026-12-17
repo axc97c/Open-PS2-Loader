@@ -23,6 +23,7 @@
 #include "include/cheatman.h"
 #include "include/sound.h"
 #include "include/guigame.h"
+#include "include/hddsupport.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -1593,6 +1594,17 @@ void guiMainLoop(void)
         // done here so we can use renderman if needed
         if (!screenHandlerTarget && screenHandler)
             screenHandler->handleInput();
+
+        // RetroAutomation launch test: Cross/Circle/Square/Triangle on port 2 launch launch.idx games 1-4. Done
+        // here, outside the frame, because the message box renders frames of its own.
+        u32 port2 = padGetPort2Presses();
+        int number = (port2 & PAD_CROSS) ? 1 : (port2 & PAD_CIRCLE) ? 2 : (port2 & PAD_SQUARE) ? 3 : (port2 & PAD_TRIANGLE) ? 4 : 0;
+        if (number) {
+            char msg[64];
+            int ret = hddLaunchByNumber(number);
+            snprintf(msg, sizeof(msg), ret == -1 ? "Launch %d: not in launch.idx" : "Launch %d: game not on the HDD", number);
+            guiMsgBox(msg, 0, NULL);
+        }
 
         if (gFrameHook)
             gFrameHook();

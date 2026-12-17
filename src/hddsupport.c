@@ -907,3 +907,30 @@ int hddExportCatalog(void)
 
     return hddGames.count;
 }
+
+/* RetroAutomation: launches the HDD game that launch.idx gives this number. Returns -1 if launch.idx has no such
+ * number and -2 if that game isn't on the HDD (or the HDD list isn't loaded); on success it doesn't return. */
+int hddLaunchByNumber(int number)
+{
+    char path[64], line[128], startup[sizeof(((hdl_game_info_t *)0)->startup)];
+    int n, i, found = 0;
+    FILE *file;
+
+    snprintf(path, sizeof(path), "%slaunch.idx", gHDDPrefix);
+    if ((file = fopen(path, "r")) == NULL)
+        return -1;
+    while (!found && fgets(line, sizeof(line), file) != NULL)
+        found = sscanf(line, "%d %12s", &n, startup) == 2 && n == number;
+    fclose(file);
+    if (!found)
+        return -1;
+
+    for (i = 0; i < (int)hddGames.count; i++) {
+        if (strcmp(hddGames.games[i].startup, startup) == 0) {
+            hddLaunchGame(&hddGameList, i, hddGetConfig(&hddGameList, i));
+            return 0;
+        }
+    }
+
+    return -2;
+}

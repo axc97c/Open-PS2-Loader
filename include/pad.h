@@ -22,6 +22,7 @@
 
 int startPads();
 int readPads();
+u32 padGetPort2Presses(void);
 void unloadPads();
 
 int getKey(int num);
